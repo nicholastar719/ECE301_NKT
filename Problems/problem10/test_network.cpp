@@ -336,3 +336,64 @@ TEST_CASE("Network: Test PracticalVsCircuit binding", "[network]")
   REQUIRE_THROWS_AS(ref.set_value(-1), std::invalid_argument);
   REQUIRE_THROWS_AS(ptr->set_value(-1), std::invalid_argument);
 }
+
+TEST_CASE("Checkoff #2", "[network]")
+{
+  double res_val[3] = {2, 3, 6};
+  Network *vd_ptr = new VoltageDivider(66.0, res_val, 3);
+  Network *cd_ptr = new CurrentDivider(66.0, res_val, 3);
+  Network *networks[2] = {vd_ptr, cd_ptr};
+
+  // Network pointers
+  for (int i = 0; i < 2; i++)
+  {
+    REQUIRE(networks[i]->get_num_components() == 4);
+    REQUIRE(compare_double(networks[i]->get_node_voltage(0), 0.0));      // ground
+    REQUIRE(compare_double(networks[i]->get_node_voltage(1), 66.0));     // top node
+    REQUIRE(compare_double(networks[i]->get_component_value(0), 66.0));  // source value
+    REQUIRE(compare_double(networks[i]->get_component_value(1), 2.0));
+    REQUIRE(compare_double(networks[i]->get_component_value(2), 3.0));
+    REQUIRE(compare_double(networks[i]->get_component_value(3), 6.0));   // 4th component
+  }
+
+  // VoltageDivider
+  REQUIRE(vd_ptr->get_num_nodes() == 4);
+  REQUIRE(compare_double(vd_ptr->get_node_voltage(2), 54.0));
+  REQUIRE(compare_double(vd_ptr->get_node_voltage(3), 36.0));
+  REQUIRE(compare_double(vd_ptr->get_component_current(0), 0.0));  // source: Component::get_current
+  REQUIRE(compare_double(vd_ptr->get_component_current(1), 6.0));  // same loop current everywhere
+  REQUIRE(compare_double(vd_ptr->get_component_current(3), 6.0));
+
+  // CurrentDivider
+  REQUIRE(cd_ptr->get_num_nodes() == 2);
+  REQUIRE(compare_double(cd_ptr->get_component_current(0), 66.0)); // source: CurrentSource::get_current
+  REQUIRE(compare_double(cd_ptr->get_component_current(1), 33.0));
+  REQUIRE(compare_double(cd_ptr->get_component_current(2), 22.0));
+  REQUIRE(compare_double(cd_ptr->get_component_current(3), 11.0));
+
+  // delete each object
+  for (int i = 0; i < 2; i++)
+    delete networks[i];
+}
+
+TEST_CASE("Checkoff A", "[network]") 
+{
+  class PracticalIsCircuit : public CurrentDivider
+  {
+  public:
+    PracticalIsCircuit(double is, double rs, double rl)
+        : CurrentDivider(is, std::vector<double>{rs, rl}.data(), 2)
+    {
+    }
+
+    double get_load_current() const
+    {
+      return get_resistor_current(1);
+    }
+
+    void set_load(double rl)
+    {
+      set_resistance(1, rl);
+    }
+  };
+}
