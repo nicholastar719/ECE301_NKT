@@ -396,4 +396,10 @@ TEST_CASE("Checkoff A", "[network]")
       set_resistance(1, rl);
     }
   };
+  PracticalIsCircuit pis(0.1, 1000, 3000);
+  REQUIRE(std::abs(pis.get_load_current() - 0.025) < 1e-9);   // 0.1 * 1k / (1k + 3k)
+  pis.set_load(1000);
+  REQUIRE(std::abs(pis.get_load_current() - 0.05) < 1e-9);    // matched load: half the source current
+  REQUIRE(std::abs(pis.get_resistance(1) - 1000) < 1e-9);
+  REQUIRE_THROWS_AS(pis.set_load(-1), std::invalid_argument);
 }
