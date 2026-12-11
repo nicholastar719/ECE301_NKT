@@ -1,13 +1,13 @@
-#include "Grid.hpp"
-
 #include <stdexcept>
 #include <algorithm>
 
-const int Grid::DEFAULT_SIZE = 15;
+template <typename T>
+const int Grid<T>::DEFAULT_SIZE = 15;
 
-Grid::Grid() : size(DEFAULT_SIZE)
+template <typename T>
+Grid<T>::Grid() : size(DEFAULT_SIZE)
 {
-  data = new int *[size * size];
+  data = new T *[size * size];
   // Start with every cell empty.
   for (int i = 0; i < size * size; i++)
   {
@@ -15,33 +15,36 @@ Grid::Grid() : size(DEFAULT_SIZE)
   }
 }
 
-Grid::Grid(int start_size)
+template <typename T>
+Grid<T>::Grid(int start_size)
 {
   if (start_size <= 0)
   {
     throw std::invalid_argument("Invalid grid size");
   }
   size = start_size;
-  data = new int *[size * size];
-  // Start with every cell empty.
+  data = new T *[size * size];
   for (int i = 0; i < size * size; i++)
   {
     data[i] = nullptr;
   }
 }
 
-Grid::~Grid()
+template <typename T>
+Grid<T>::~Grid()
 {
   clear();
   delete[] data;
 }
 
-int Grid::get_size() const
+template <typename T>
+int Grid<T>::get_size() const
 {
   return size;
 }
 
-int *Grid::get_cell(Location loc) const
+template <typename T>
+T *Grid<T>::get_cell(Location loc) const
 {
   if (loc.row < 0 || loc.col < 0 || loc.row >= size || loc.col >= size)
   {
@@ -50,18 +53,23 @@ int *Grid::get_cell(Location loc) const
   return data[loc.row * size + loc.col];
 }
 
-void Grid::set_cell(Location loc, int *val)
+template <typename T>
+void Grid<T>::set_cell(Location loc, T *val)
 {
   if (loc.row < 0 || loc.col < 0 || loc.row >= size || loc.col >= size)
   {
     throw std::out_of_range("Grid index out of bounds");
   }
   int index = loc.row * size + loc.col;
-  delete data[index];
+  if (data[index] != val)  // never delete the object we are about to store
+  {
+    delete data[index];
+  }
   data[index] = val;
 }
 
-bool Grid::move(Location from, Location to)
+template <typename T>
+bool Grid<T>::move(Location from, Location to)
 {
   if (from.row < 0 || from.col < 0 || from.row >= size || from.col >= size ||
       to.row < 0 || to.col < 0 || to.row >= size || to.col >= size)
@@ -72,7 +80,7 @@ bool Grid::move(Location from, Location to)
   {
     return false;
   }
-  int *val = get_cell(from);
+  T *val = get_cell(from);
   int from_index = from.row * size + from.col;
   int to_index = to.row * size + to.col;
   // Move the pointer; the element itself is not copied.
@@ -81,7 +89,8 @@ bool Grid::move(Location from, Location to)
   return true;
 }
 
-void Grid::clear()
+template <typename T>
+void Grid<T>::clear()
 {
   for (int r = 0; r < size; r++)
   {
@@ -92,7 +101,8 @@ void Grid::clear()
   }
 }
 
-void Grid::resize(int new_size)
+template <typename T>
+void Grid<T>::resize(int new_size)
 {
   if (new_size <= 0)
   {
@@ -102,14 +112,13 @@ void Grid::resize(int new_size)
   clear();
 
   // Allocate the new array of pointers, then swap it in.
-  int **new_grid = new int *[new_size * new_size];
+  T **new_grid = new T *[new_size * new_size];
   for (int i = 0; i < new_size * new_size; i++)
   {
     new_grid[i] = nullptr;
   }
 
   std::swap(data, new_grid);
-
   size = new_size;
 
   // Free the old array.
