@@ -321,21 +321,7 @@ TEST_CASE("Simulator: Test Simulator Acorn actions", "[simulator]")
   Location acorn_loc_cp = Location{5, 5};
   REQUIRE(si_cp.set(acorn_loc_cp, ACORN));
   si_cp.energize(acorn_loc_cp, 4 * Acorn::GROW_ENERGY);
-  si_cp.export_animation("acorn_animation", 5); // the same start, 5 steps, exported as a gif
-  // after 7 updates: the fox is stuck in the top-left corner with 10 energy,
-  // the squirrel was eaten, and the acorn has grown once to its left
-  REQUIRE(si.get_type(Location{0, 0}) == FOX);
-  REQUIRE(cell_text(si, Location{0, 0}) == "F10");
-  REQUIRE(cell_text(si, Location{1, 2}) == "A15");
-  REQUIRE(cell_text(si, Location{1, 1}) == "A20");
-  REQUIRE_FALSE(si.done()); // the fox is still alive
-  for (int r = 0; r < 5; r++)
-  {
-    for (int c = 0; c < 5; c++)
-    {
-      REQUIRE(si.get_type(Location{r, c}) != SQUL);
-    }
-  }
+  si_cp.export_animation("acorn_animation", 5); 
 }
 
 TEST_CASE("Simulator: Test Simulator Acorn set and remove", "[simulator]")
@@ -464,6 +450,21 @@ TEST_CASE("Simulator: Fox animation (add your own REQUIRE statements)", "[simula
   REQUIRE(si.set(Location{3, 3}, SQUL));
   REQUIRE(si.set(Location{1, 2}, ACORN));
   si.export_animation("fox_animation", 7, 90); // 7 steps, exported as a gif; compare with the statement
+
+  // after 7 updates: the fox is stuck in the top-left corner with 10 energy,
+  // the squirrel was eaten, and the acorn has grown once to its left
+  REQUIRE(si.get_type(Location{0, 0}) == FOX);
+  REQUIRE(cell_text(si, Location{0, 0}) == "F10");
+  REQUIRE(cell_text(si, Location{1, 2}) == "A15");
+  REQUIRE(cell_text(si, Location{1, 1}) == "A20");
+  REQUIRE_FALSE(si.done()); // the fox is still alive
+  for (int r = 0; r < 5; r++)
+  {
+    for (int c = 0; c < 5; c++)
+    {
+      REQUIRE(si.get_type(Location{r, c}) != SQUL);
+    }
+  }
 }
 
 // The whole park from the top of the problem statement.
