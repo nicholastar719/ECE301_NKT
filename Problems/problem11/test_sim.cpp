@@ -2,6 +2,8 @@
 #include "catch.hpp"
 
 #include <stdexcept>
+#include <sstream>
+#include <string>
 
 #include "Agent.hpp"
 #include "Acorn.hpp"
@@ -9,6 +11,38 @@
 #include "Fox.hpp"
 #include "Grid.hpp"
 #include "Simulator.hpp"
+
+// Returns the cell's text from export_trace: "." if empty, else A/S/F plus energy, e.g. "S35".
+// steps = 0 prints the current state without advancing the simulation.
+static std::string cell_text(Simulator &si, Location loc)
+{
+  std::ostringstream out;
+  si.export_trace(out, 0);
+  std::istringstream in(out.str());
+  std::string line;
+  while (std::getline(in, line))
+  {
+    std::istringstream fields(line);
+    std::string tag, row;
+    std::getline(fields, tag, '\t');
+    if (tag != "ROW")
+    {
+      continue;
+    }
+    std::getline(fields, row, '\t');
+    if (std::stoi(row) != loc.row)
+    {
+      continue;
+    }
+    std::string cell;
+    for (int c = 0; c <= loc.col; c++)
+    {
+      std::getline(fields, cell, '\t');
+    }
+    return cell;
+  }
+  return "";
+}
 
 // Provided test cases, in the order of the milestones: each group passes once that step is done.
 
@@ -288,6 +322,20 @@ TEST_CASE("Simulator: Test Simulator Acorn actions", "[simulator]")
   REQUIRE(si_cp.set(acorn_loc_cp, ACORN));
   si_cp.energize(acorn_loc_cp, 4 * Acorn::GROW_ENERGY);
   si_cp.export_animation("acorn_animation", 5); // the same start, 5 steps, exported as a gif
+  // after 7 updates: the fox is stuck in the top-left corner with 10 energy,
+  // the squirrel was eaten, and the acorn has grown once to its left
+  REQUIRE(si.get_type(Location{0, 0}) == FOX);
+  REQUIRE(cell_text(si, Location{0, 0}) == "F10");
+  REQUIRE(cell_text(si, Location{1, 2}) == "A15");
+  REQUIRE(cell_text(si, Location{1, 1}) == "A20");
+  REQUIRE_FALSE(si.done()); // the fox is still alive
+  for (int r = 0; r < 5; r++)
+  {
+    for (int c = 0; c < 5; c++)
+    {
+      REQUIRE(si.get_type(Location{r, c}) != SQUL);
+    }
+  }
 }
 
 TEST_CASE("Simulator: Test Simulator Acorn set and remove", "[simulator]")
@@ -440,3 +488,204 @@ TEST_CASE("Simulator: the whole park", "[simulator]")
 }
 
 // TODO: Your test cases here (Section 5 of the problem statement)
+// ---------- Grid ----------
+TEST_CASE("Own: Grid move, bounds and exceptions", "[own]")
+{
+  Grid<int> g(3);
+  g.set_cell(Location{0, 0}, new int(5));
+  REQUIRE(g.move(Location{0, 0}, Location{0, 1}));
+  REQUIRE(g.get_cell(Location{0, 0}) == nullptr);
+  REQUIRE(*g.get_cell(Location{0, 1}) == 5);
+
+  g.set_cell(Location{1, 1}, new int(9));
+  REQUIRE_FALSE(g.move(Location{0, 1}, Location{1, 1})); // destination occupied
+  REQUIRE(*g.get_cell(Location{1, 1}) == 9);
+
+  REQUIRE_THROWS_AS(g.get_cell(Location{-1, 0}), std::out_of_range);
+  REQUIRE_THROWS_AS(g.set_cell(Location{0, 3}, nullptr), std::out_of_range);
+  REQUIRE_THROWS_AS(g.move(Location{0, 1}, Location{3, 3}), std::out_of_range);
+  REQUIRE_THROWS_AS(g.resize(0), std::invalid_argument);
+  REQUIRE_THROWS_AS(Grid<int>(0), std::invalid_argument);
+}
+
+TEST_CASE("Own: Grid set_cell with the same pointer keeps the element", "[own]")
+{
+  Grid<int> g(2);
+  int *p = new int(3);
+  g.set_cell(Location{0, 0}, p);
+  g.set_cell(Location{0, 0}, p); // must not delete p
+  REQUIRE(*g.get_cell(Location{0, 0}) == 3);
+  g.set_cell(Location{0, 0}, new int(4)); // replaces and deletes the old one
+  REQUIRE(*g.get_cell(Location{0, 0}) == 4);
+}
+
+// ---------- Agent classes ----------
+TEST_CASE("Own: Acorn cannot act below GROW_ENERGY", "[own]")
+{
+  Acorn a(Acorn::GROW_ENERGY - 1);
+  REQUIRE_FALSE(a.can_act());
+  REQUIRE_FALSE(a.act());
+  REQUIRE(a.get_energy() == Acorn::GROW_ENERGY - 1);
+  REQUIRE(a.action() == LEFT); // direction unchanged
+
+  Acorn b(Acorn::GROW_ENERGY);
+  REQUIRE(b.act());
+  REQUIRE(b.get_energy() == 0);
+  REQUIRE_FALSE(b.can_act());
+}
+
+TEST_CASE("Own: Squirrel with 0 energy cannot act", "[own]")
+{
+  Squirrel s(0);
+  REQUIRE_FALSE(s.can_act());
+  REQUIRE_FALSE(s.act());
+  REQUIRE(s.get_energy() == 0);
+  REQUIRE(s.action() == UP); // direction unchanged
+}
+
+TEST_CASE("Own: Fox direction sequence UP, UP, UP, LEFT", "[own]")
+{
+  Fox f;
+  REQUIRE(f.get_type() == FOX);
+  REQUIRE(f.get_energy() == 7 * Fox::MOVE_ENERGY);
+  REQUIRE(f.action() == UP);
+  REQUIRE(f.next_action() == UP);
+  REQUIRE(f.next_action() == UP);
+  REQUIRE(f.next_action() == LEFT);
+  REQUIRE(f.next_action() == UP);
+  REQUIRE(f.MOVES == 4);
+}
+
+TEST_CASE("Own: Fox energy never drops below 0", "[own]")
+{
+  Fox f(3);
+  REQUIRE(f.can_act());
+  REQUIRE(f.act());
+  REQUIRE(f.get_energy() == 0);
+  REQUIRE_FALSE(f.can_act());
+  REQUIRE_FALSE(f.act());
+  f.energize(10);
+  REQUIRE(f.get_energy() == 10);
+}
+
+// ---------- Simulator ----------
+TEST_CASE("Own: Simulator done is false while a squirrel or fox exists", "[own]")
+{
+  Simulator si(3);
+  REQUIRE(si.done());
+  REQUIRE(si.set(Location{0, 0}, ACORN));
+  REQUIRE(si.done());
+  REQUIRE(si.set(Location{2, 2}, FOX));
+  REQUIRE_FALSE(si.done());
+  REQUIRE(si.remove(Location{2, 2}));
+  REQUIRE(si.done());
+}
+
+// Predict first 1: acorn in the top-right corner grows DOWN
+TEST_CASE("Own: Acorn in a corner grows DOWN", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{0, 1}, ACORN);
+  si.set(Location{0, 2}, ACORN);
+  si.energize(Location{0, 2}, 10); // 5 + 5 + 10 = 20
+  si.update();
+  REQUIRE(cell_text(si, Location{0, 1}) == "A10");
+  REQUIRE(cell_text(si, Location{0, 2}) == "A0");
+  // the new acorn is in a cell not visited yet, so it also gets sun this tick
+  REQUIRE(cell_text(si, Location{1, 2}) == "A10");
+}
+
+// Predict first 2: acorn with 90 energy, three updates
+TEST_CASE("Own: Acorn with 90 energy grows LEFT, UP, RIGHT", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{1, 1}, ACORN);
+  si.energize(Location{1, 1}, 80); // 5 + 5 + 80 = 90
+  si.update();
+  si.update();
+  si.update();
+  REQUIRE(cell_text(si, Location{1, 1}) == "A30");
+  REQUIRE(cell_text(si, Location{1, 0}) == "A15");
+  REQUIRE(cell_text(si, Location{0, 1}) == "A10");
+  REQUIRE(cell_text(si, Location{1, 2}) == "A10");
+  REQUIRE(si.get_type(Location{2, 1}) == NONE); // DOWN not grown yet
+}
+
+// Predict first 3: squirrel eats the acorn above it
+TEST_CASE("Own: Squirrel eats the acorn above it", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{2, 2}, SQUL);
+  si.set(Location{1, 2}, ACORN);
+  si.energize(Location{1, 2}, 5); // acorn at 15
+  si.update();
+  // the acorn (row 1) updates first: 15 -> 20; then 20 + 20 - 5 = 35
+  REQUIRE(cell_text(si, Location{1, 2}) == "S35");
+  REQUIRE(cell_text(si, Location{2, 2}) == ".");
+}
+
+// Predict first 4: two squirrels, one above the other
+TEST_CASE("Own: Squirrels in a column on the top edge", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{0, 2}, SQUL);
+  si.set(Location{1, 2}, SQUL);
+  si.update();
+  REQUIRE(cell_text(si, Location{0, 1}) == "S15"); // upper: UP is the edge, so LEFT
+  REQUIRE(cell_text(si, Location{0, 2}) == "S15"); // lower: UP into the freed cell
+  REQUIRE(cell_text(si, Location{1, 2}) == ".");
+  si.update();
+  REQUIRE(cell_text(si, Location{0, 0}) == "S10");
+  REQUIRE(cell_text(si, Location{0, 1}) == "S10");
+  REQUIRE(cell_text(si, Location{0, 2}) == ".");
+}
+
+// Predict first 5: acorn above the fox, squirrel on its left
+TEST_CASE("Own: Fox is blocked by an acorn and gets no meal", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{1, 1}, FOX);
+  si.set(Location{0, 1}, ACORN);
+  si.set(Location{1, 0}, SQUL);
+  si.update();
+  // the squirrel moves UP first, so the fox finds LEFT empty and does not eat
+  REQUIRE(cell_text(si, Location{0, 0}) == "S15");
+  REQUIRE(cell_text(si, Location{1, 0}) == "F42");
+  REQUIRE(cell_text(si, Location{1, 1}) == ".");
+  REQUIRE(cell_text(si, Location{0, 1}) == "A10");
+}
+
+// Predict first 6: squirrel in the corner, fox in the center
+TEST_CASE("Own: Fox eats a squirrel that steps in front of it", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{0, 2}, SQUL);
+  si.set(Location{1, 1}, FOX);
+  si.update();
+  // squirrel goes LEFT to (0,1) with 15; the fox moves UP onto it: 49 + 15 - 7 = 57
+  REQUIRE(cell_text(si, Location{0, 1}) == "F57");
+  REQUIRE(cell_text(si, Location{0, 2}) == ".");
+  REQUIRE_FALSE(si.done());
+}
+
+TEST_CASE("Own: Stuck squirrel pays, then is removed at 0 energy", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{0, 0}, SQUL);
+  si.energize(Location{0, 0}, -15); // 20 - 15 = 5
+  si.update();                      // cannot move, still pays 5
+  REQUIRE(cell_text(si, Location{0, 0}) == "S0");
+  si.update();                      // 0 energy: removed
+  REQUIRE(cell_text(si, Location{0, 0}) == ".");
+  REQUIRE(si.done());
+}
+
+TEST_CASE("Own: A squirrel never moves onto a fox, and a fox never moves down", "[own]")
+{
+  Simulator si(3);
+  si.set(Location{0, 0}, FOX);
+  si.set(Location{1, 0}, SQUL);
+  si.update();
+  REQUIRE(cell_text(si, Location{0, 0}) == "F42"); // stuck in the corner, pays 7
+  REQUIRE(cell_text(si, Location{1, 0}) == "S15"); // blocked UP by the fox, LEFT is the edge
+}
