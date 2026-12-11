@@ -3,20 +3,11 @@
 
 #include "Agent.hpp"
 
-/*
-TODO (Milestone 3, Step 3a of the problem statement)
-  1. Squirrel.hpp: add the private members you need under "private:".
-  2. Squirrel.cpp: write every method body marked TODO:
-       constructors:  Squirrel(), Squirrel(int e)
-       getters:       get_type, get_energy
-       energy:        energize
-       direction:     action, next_action
-       acting:        can_act, act
-*/
 class Squirrel : public Agent
 {
 private:
-  // TODO: your private members
+  int energy;
+  int step; // position in the movement sequence UP, LEFT
 
 public:
   static const int MOVES;

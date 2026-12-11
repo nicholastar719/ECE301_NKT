@@ -3,53 +3,59 @@
 const int Squirrel::MOVES = 2;
 const int Squirrel::MOVE_ENERGY = 5;
 
-Squirrel::Squirrel()
+// Movement order: UP, LEFT (repeating)
+static const Direction SEQUENCE[2] = {UP, LEFT};
+
+Squirrel::Squirrel() : energy(4 * MOVE_ENERGY), step(0)
 {
-  // TODO
 }
 
-Squirrel::Squirrel(int e)
+Squirrel::Squirrel(int e) : energy(e), step(0)
 {
-  // TODO
 }
 
 AgentType Squirrel::get_type() const
 {
-  // TODO
-  return NONE;
+  return SQUL;
 }
 
 int Squirrel::get_energy() const
 {
-  // TODO
-  return 0;
+  return energy;
 }
 
 void Squirrel::energize(int e)
 {
-  // TODO
+  energy += e; // unlike Acorn, no sun bonus
 }
 
 Direction Squirrel::action() const
 {
-  // TODO
-  return RIGHT;
+  return SEQUENCE[step];
 }
 
 Direction Squirrel::next_action()
 {
-  // TODO
-  return RIGHT;
+  step = (step + 1) % MOVES;
+  return SEQUENCE[step];
 }
 
 bool Squirrel::can_act() const
 {
-  // TODO
-  return false;
+  return energy > 0;
 }
 
 bool Squirrel::act()
 {
-  // TODO
-  return false;
+  if (!can_act())
+  {
+    return false;
+  }
+  energy -= MOVE_ENERGY;
+  if (energy < 0)
+  {
+    energy = 0; // never below 0 (e.g. 3 energy left)
+  }
+  next_action(); // advance the direction
+  return true;
 }
