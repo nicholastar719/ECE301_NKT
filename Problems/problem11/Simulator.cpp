@@ -31,9 +31,36 @@ Location Simulator::loc_from_direction(Location loc, Direction dir)
   return newloc;
 }
 
+// MILESTONE 2b (written with AI assistance; add your citation note per course policy)
 void Simulator::update_acorn(Location loc)
 {
-  // TODO
+  Agent *acorn = simgrid.get_cell(loc);
+
+  // Not ready to grow: just photosynthesize and stop.
+  if (!acorn->can_act())
+  {
+    acorn->energize(0);
+    return;
+  }
+
+  // Ready to grow: no sun this tick. Try each direction in the
+  // sequence at most once, looking for a free cell inside the grid.
+  int n = simgrid.get_size();
+  for (int i = 0; i < Acorn::MOVES; i++)
+  {
+    Location target = loc_from_direction(loc, acorn->action());
+    bool inside = target.row >= 0 && target.row < n &&
+                  target.col >= 0 && target.col < n;
+
+    if (inside && simgrid.get_cell(target) == nullptr)
+    {
+      acorn->act(); // pays GROW_ENERGY and advances the direction
+      simgrid.set_cell(target, new Acorn());
+      return;
+    }
+    acorn->next_action(); // blocked or off the grid: try the next direction
+  }
+  // All four directions blocked: keep the energy and do nothing.
 }
 
 void Simulator::update_squirrel(Location loc)
@@ -61,22 +88,57 @@ int Simulator::size() const
   return simgrid.get_size();
 }
 
+// MILESTONE 2b
 AgentType Simulator::get_type(Location loc) const
 {
-  // TODO
-  return NONE;
+  Agent *a = simgrid.get_cell(loc);
+  if (a == nullptr)
+  {
+    return NONE; // empty cell
+  }
+  return a->get_type();
 }
 
+// MILESTONE 2b
 bool Simulator::set(Location loc, AgentType atype)
 {
-  // TODO
-  return false;
+  if (atype == NONE || simgrid.get_cell(loc) != nullptr)
+  {
+    return false; // nothing to create, or the cell is occupied
+  }
+  Agent *a = nullptr;
+  if (atype == ACORN)
+  {
+    a = new Acorn();
+  }
+  else if (atype == SQUL)
+  {
+    a = new Squirrel();
+  }
+  else if (atype == FOX)
+  {
+    a = new Fox();
+  }
+  simgrid.set_cell(loc, a);
+  return true;
 }
 
+// MILESTONE 2b
 bool Simulator::done() const
 {
-  // TODO
-  return true;
+  int n = simgrid.get_size();
+  for (int r = 0; r < n; r++)
+  {
+    for (int c = 0; c < n; c++)
+    {
+      Agent *a = simgrid.get_cell(Location{r, c});
+      if (a != nullptr && a->get_type() != ACORN)
+      {
+        return false; // a squirrel or fox is still on the grid
+      }
+    }
+  }
+  return true; // empty, or only acorns
 }
 
 bool Simulator::remove(Location loc)
