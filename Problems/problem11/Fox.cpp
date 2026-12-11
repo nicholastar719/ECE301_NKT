@@ -3,53 +3,59 @@
 const int Fox::MOVES = 4;
 const int Fox::MOVE_ENERGY = 7;
 
-Fox::Fox()
+// Movement order: UP, UP, UP, LEFT (repeating)
+static const Direction SEQUENCE[4] = {UP, UP, UP, LEFT};
+
+Fox::Fox() : energy(7 * MOVE_ENERGY), step(0)
 {
-  // TODO
 }
 
-Fox::Fox(int e)
+Fox::Fox(int e) : energy(e), step(0)
 {
-  // TODO
 }
 
 AgentType Fox::get_type() const
 {
-  // TODO
-  return NONE;
+  return FOX;
 }
 
 int Fox::get_energy() const
 {
-  // TODO
-  return 0;
+  return energy;
 }
 
 void Fox::energize(int e)
 {
-  // TODO
+  energy += e;
 }
 
 Direction Fox::action() const
 {
-  // TODO
-  return RIGHT;
+  return SEQUENCE[step];
 }
 
 Direction Fox::next_action()
 {
-  // TODO
-  return RIGHT;
+  step = (step + 1) % MOVES;
+  return SEQUENCE[step];
 }
 
 bool Fox::can_act() const
 {
-  // TODO
-  return false;
+  return energy > 0;
 }
 
 bool Fox::act()
 {
-  // TODO
-  return false;
+  if (!can_act())
+  {
+    return false;
+  }
+  energy -= MOVE_ENERGY;
+  if (energy < 0)
+  {
+    energy = 0; // after a meal the energy is not a multiple of 7
+  }
+  next_action();
+  return true;
 }

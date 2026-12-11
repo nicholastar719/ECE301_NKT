@@ -63,14 +63,102 @@ void Simulator::update_acorn(Location loc)
   // All four directions blocked: keep the energy and do nothing.
 }
 
+// MILESTONE 3b (written with AI assistance; add your citation note per course policy)
 void Simulator::update_squirrel(Location loc)
 {
-  // TODO
+  Agent *squirrel = simgrid.get_cell(loc);
+
+  // Out of energy: the squirrel dies and is removed.
+  if (squirrel->get_energy() <= 0)
+  {
+    remove(loc);
+    return;
+  }
+
+  int n = simgrid.get_size();
+
+  // Try each direction in the sequence at most once.
+  for (int i = 0; i < Squirrel::MOVES; i++)
+  {
+    Location target = loc_from_direction(loc, squirrel->action());
+    bool inside = target.row >= 0 && target.row < n &&
+                  target.col >= 0 && target.col < n;
+
+    if (inside)
+    {
+      AgentType t = get_type(target);
+
+      if (t == NONE)
+      {
+        // Empty cell: just move.
+        simgrid.move(loc, target);
+        squirrel->act(); // pay move energy, advance direction
+        return;
+      }
+      if (t == ACORN)
+      {
+        // Eat the acorn: take its energy, remove it, then move in.
+        squirrel->energize(simgrid.get_cell(target)->get_energy());
+        remove(target);
+        simgrid.move(loc, target);
+        squirrel->act();
+        return;
+      }
+      // SQUL or FOX: blocked, fall through to the next direction
+    }
+    squirrel->next_action(); // blocked or off the grid
+  }
+
+  // No direction worked: stay put, but still pay so it cannot live forever.
+  squirrel->act();
 }
 
+// MILESTONE 4 (written with AI assistance; add your citation note per course policy)
 void Simulator::update_fox(Location loc)
 {
-  // TODO
+  Agent *fox = simgrid.get_cell(loc);
+
+  // Out of energy: the fox dies and is removed.
+  if (fox->get_energy() <= 0)
+  {
+    remove(loc);
+    return;
+  }
+
+  int n = simgrid.get_size();
+
+  for (int i = 0; i < Fox::MOVES; i++)
+  {
+    Location target = loc_from_direction(loc, fox->action());
+    bool inside = target.row >= 0 && target.row < n &&
+                  target.col >= 0 && target.col < n;
+
+    if (inside)
+    {
+      AgentType t = get_type(target);
+
+      if (t == NONE)
+      {
+        simgrid.move(loc, target);
+        fox->act();
+        return;
+      }
+      if (t == SQUL)
+      {
+        // Eat the squirrel: take its energy, remove it, then move in.
+        fox->energize(simgrid.get_cell(target)->get_energy());
+        remove(target);
+        simgrid.move(loc, target);
+        fox->act();
+        return;
+      }
+      // ACORN or FOX: blocked, try the next direction
+    }
+    fox->next_action(); // blocked or off the grid
+  }
+
+  // Stuck: stay put but still pay.
+  fox->act();
 }
 
 // Public methods.

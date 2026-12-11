@@ -3,20 +3,11 @@
 
 #include "Agent.hpp"
 
-/*
-TODO (Milestone 4 of the problem statement)
-  1. Fox.hpp: add the private members you need under "private:".
-  2. Fox.cpp: write every method body marked TODO:
-       constructors:  Fox(), Fox(int e)
-       getters:       get_type, get_energy
-       energy:        energize
-       direction:     action, next_action
-       acting:        can_act, act
-*/
 class Fox : public Agent
 {
 private:
-  // TODO: your private members
+  int energy;
+  int step; // position in the movement sequence UP, UP, UP, LEFT
 
 public:
   static const int MOVES;
