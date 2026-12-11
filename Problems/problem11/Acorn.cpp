@@ -4,53 +4,56 @@ const int Acorn::PHOTO_ENERGY = 5;
 const int Acorn::GROW_ENERGY = 20;
 const int Acorn::MOVES = 4;
 
-Acorn::Acorn()
+// The growth order is not the enum order (LEFT, RIGHT, UP, DOWN),
+// so the sequence is stored separately.
+static const Direction SEQUENCE[4] = {LEFT, UP, RIGHT, DOWN};
+
+Acorn::Acorn() : energy(PHOTO_ENERGY), step(0)
 {
-    // TODO
 }
 
-Acorn::Acorn(int e)
+Acorn::Acorn(int e) : energy(e), step(0)
 {
-    // TODO
 }
 
 AgentType Acorn::get_type() const
 {
-    // TODO
-    return NONE;
+    return ACORN;
 }
 
 int Acorn::get_energy() const
 {
-    // TODO
-    return 0;
+    return energy;
 }
 
 void Acorn::energize(int e)
 {
-    // TODO
+    energy += PHOTO_ENERGY + e;
 }
 
 Direction Acorn::action() const
 {
-    // TODO
-    return RIGHT;
+    return SEQUENCE[step];
 }
 
 Direction Acorn::next_action()
 {
-    // TODO
-    return RIGHT;
+    step = (step + 1) % MOVES;
+    return SEQUENCE[step];
 }
 
 bool Acorn::can_act() const
 {
-    // TODO
-    return false;
+    return energy >= GROW_ENERGY;
 }
 
 bool Acorn::act()
 {
-    // TODO
-    return false;
+    if (!can_act())
+    {
+        return false;
+    }
+    energy -= GROW_ENERGY;
+    next_action(); // reuse: advances the growth direction
+    return true;
 }
